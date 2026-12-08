@@ -1,22 +1,6 @@
-name = "crypto-nexus-ai"
-main = "worker.ts"
+name = "coin-deal-1207"
 compatibility_date = "2025-12-01"
-workers_dev = true
 pages_build_output_dir = "./dist"
-
-[assets]
-directory = "./dist"
-binding = "ASSETS"
-not_found_handling = "single-page-application"
-
-# Bind your Cloudflare D1 database before deploying:
-# wrangler d1 create crypto-nexus-db
-# wrangler d1 migrations apply crypto-nexus-db --local
-# wrangler d1 migrations apply crypto-nexus-db --remote
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "crypto-nexus-db"
-# database_id = "REPLACE_WITH_D1_DATABASE_ID"
 
 [vars]
 APP_ENV = "production"
