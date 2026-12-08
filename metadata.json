@@ -1,0 +1,6 @@
+{
+  "name": "CRYPTO NEXUS AI",
+  "description": "Global multi-exchange cryptocurrency trading, real-time market intelligence, quantitative backtesting, and automated strategy platform.",
+  "requestFramePermissions": ["microphone", "camera"],
+  "majorCapabilities": []
+}

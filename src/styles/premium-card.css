@@ -1,0 +1,141 @@
+@keyframes nexus-border-spin {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes nexus-slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slide-down {
+  animation: nexus-slide-down 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Premium Glassmorphism + Rotating Conic Border Flow (Zero-Jitter Containment) */
+.nexus-border-flow {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  padding: 1.5px;
+  isolation: isolate;
+}
+
+.nexus-border-flow::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 220%;
+  height: 220%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 230deg,
+    rgba(249, 115, 22, 0.78) 280deg,
+    rgba(16, 185, 129, 0.85) 325deg,
+    rgba(56, 189, 248, 0.75) 350deg,
+    transparent 360deg
+  );
+  animation: nexus-border-spin 6s linear infinite;
+  z-index: -1;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.nexus-border-flow-cta {
+  position: relative;
+  overflow: hidden;
+  padding: 1.5px;
+  isolation: isolate;
+}
+
+.nexus-border-flow-cta::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 240%;
+  height: 240%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 240deg,
+    rgba(255, 255, 255, 0.7) 300deg,
+    rgba(251, 146, 60, 0.95) 340deg,
+    transparent 360deg
+  );
+  animation: nexus-border-spin 4s linear infinite;
+  z-index: -1;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Glass Surface Inner Layers */
+.nexus-glass-surface {
+  position: relative;
+  border-radius: calc(1rem - 1.5px);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(244, 246, 249, 0.92) 100%
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 8px 24px -12px rgba(15, 23, 42, 0.12);
+}
+
+.dark .nexus-glass-surface {
+  background: linear-gradient(
+    145deg,
+    rgba(27, 31, 42, 0.94) 0%,
+    rgba(20, 23, 31, 0.96) 100%
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 32px -12px rgba(0, 0, 0, 0.6);
+}
+
+/* Subtle noise texture overlay for authentic frosted glass depth */
+.nexus-glass-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0.03;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(148, 163, 184, 0.8) 0.5px, transparent 0.5px);
+  background-size: 6px 6px;
+}
+
+/* High-End Metallic Gradient KPI Typography */
+.nexus-kpi-metallic {
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #1a1d24 0%, #475569 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.dark .nexus-kpi-metallic {
+  background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nexus-border-flow::before,
+  .nexus-border-flow-cta::before {
+    animation: none;
+  }
+}
