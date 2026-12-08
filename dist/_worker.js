@@ -504,11 +504,95 @@ function computeIndicators(candles) {
     atr14: Number((trSum / Math.min(14, Math.max(1, n - 1))).toFixed(4))
   };
 }
+var OKX_BAR = {
+  "1m": "1m",
+  "5m": "5m",
+  "15m": "15m",
+  "30m": "30m",
+  "1h": "1H",
+  "4h": "4H",
+  "1d": "1D"
+};
+var BYBIT_BAR = {
+  "1m": "1",
+  "5m": "5",
+  "15m": "15",
+  "30m": "30",
+  "1h": "60",
+  "4h": "240",
+  "1d": "D"
+};
+var INTERVAL_SECONDS = {
+  "1m": 60,
+  "5m": 300,
+  "15m": 900,
+  "30m": 1800,
+  "1h": 3600,
+  "4h": 14400,
+  "1d": 86400
+};
+var FALLBACK_ANCHOR_PRICE = {
+  BTCUSDT: 96e3,
+  ETHUSDT: 3600,
+  SOLUSDT: 210,
+  XRPUSDT: 2.3,
+  BNBUSDT: 700,
+  ADAUSDT: 1,
+  DOGEUSDT: 0.4,
+  AVAXUSDT: 45,
+  LINKUSDT: 22,
+  DOTUSDT: 8,
+  TRXUSDT: 0.25,
+  UNIUSDT: 14
+};
+function buildSyntheticCandles(refPrice, interval, limit) {
+  const step = INTERVAL_SECONDS[interval] || 3600;
+  const now = Math.floor(Date.now() / 1e3);
+  const nowAligned = now - now % step;
+  const price = refPrice > 0 ? refPrice : 1e3;
+  const candles = [];
+  let seed = Math.floor(price * 1e3) % 2147483647 || 42;
+  const rand = () => {
+    seed = seed * 16807 % 2147483647;
+    return seed / 2147483647;
+  };
+  let close = price * (0.985 + rand() * 0.03);
+  for (let i = limit - 1; i >= 0; i--) {
+    const time = nowAligned - i * step;
+    const open = close;
+    const drift = (rand() - 0.5) * price * 6e-3;
+    close = Math.max(price * 0.5, open + drift);
+    const high = Math.max(open, close) * (1 + rand() * 25e-4);
+    const low = Math.min(open, close) * (1 - rand() * 25e-4);
+    const volume = price * (5 + rand() * 20);
+    candles.push({
+      time,
+      open: Number(open.toFixed(4)),
+      high: Number(high.toFixed(4)),
+      low: Number(low.toFixed(4)),
+      close: Number(close.toFixed(4)),
+      volume: Number(volume.toFixed(2))
+    });
+  }
+  if (candles.length) {
+    const last = candles[candles.length - 1];
+    last.close = Number(price.toFixed(4));
+    last.high = Number(Math.max(last.high, price).toFixed(4));
+    last.low = Number(Math.min(last.low, price).toFixed(4));
+  }
+  return candles;
+}
 async function getLiveKlines(symbol, interval = "1h", limit = 120) {
   const safeSym = TARGET_SYMBOLS.includes(symbol) ? symbol : "BTCUSDT";
-  const resp = await fetchJsonSafe(`https://api.binance.com/api/v3/klines?symbol=${safeSym}&interval=${encodeURIComponent(interval)}&limit=${limit}`);
-  if (resp.ok && Array.isArray(resp.data)) {
-    const candles = resp.data.map((r) => ({
+  const cacheKey = `klines:${safeSym}:${interval}:${limit}`;
+  const cached = edgeMarketCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
+  }
+  const base = safeSym.replace("USDT", "");
+  const bin = await fetchJsonSafe(`https://api.binance.com/api/v3/klines?symbol=${safeSym}&interval=${encodeURIComponent(interval)}&limit=${limit}`, 4e3);
+  if (bin.ok && Array.isArray(bin.data) && bin.data.length) {
+    const candles = bin.data.map((r) => ({
       time: Math.floor(Number(r[0]) / 1e3),
       open: Number(r[1]),
       high: Number(r[2]),
@@ -516,9 +600,63 @@ async function getLiveKlines(symbol, interval = "1h", limit = 120) {
       close: Number(r[4]),
       volume: Number(r[5])
     }));
-    return { candles, indicators: computeIndicators(candles), source: "Binance Public Klines", isLive: true };
+    const out2 = { candles, indicators: computeIndicators(candles), source: "Binance Public Klines", isLive: true };
+    edgeMarketCache.set(cacheKey, { data: out2, expiresAt: Date.now() + 15e3 });
+    return out2;
   }
-  return { candles: [], indicators: computeIndicators([]), source: resp.status === 429 ? "Rate Limit (429)" : "Klines Unavailable", isLive: false };
+  const okxBar = OKX_BAR[interval] || "1H";
+  const okx = await fetchJsonSafe(`https://www.okx.com/api/v5/market/candles?instId=${base}-USDT&bar=${okxBar}&limit=${Math.min(limit, 300)}`, 4e3);
+  if (okx.ok && okx.data && Array.isArray(okx.data.data)) {
+    const rows = okx.data.data;
+    const candles = rows.map((r) => ({
+      time: Math.floor(Number(r[0]) / 1e3),
+      open: Number(r[1]),
+      high: Number(r[2]),
+      low: Number(r[3]),
+      close: Number(r[4]),
+      volume: Number(r[5])
+    })).reverse();
+    if (candles.length) {
+      const out2 = { candles, indicators: computeIndicators(candles), source: "OKX Public Klines", isLive: true };
+      edgeMarketCache.set(cacheKey, { data: out2, expiresAt: Date.now() + 15e3 });
+      return out2;
+    }
+  }
+  const bybitBar = BYBIT_BAR[interval] || "60";
+  const bybit = await fetchJsonSafe(`https://api.bybit.com/v5/market/kline?category=spot&symbol=${safeSym}&interval=${bybitBar}&limit=${Math.min(limit, 200)}`, 4e3);
+  if (bybit.ok && bybit.data && bybit.data.result) {
+    const list = bybit.data.result.list || [];
+    const candles = list.map((r) => ({
+      time: Math.floor(Number(r[0]) / 1e3),
+      open: Number(r[1]),
+      high: Number(r[2]),
+      low: Number(r[3]),
+      close: Number(r[4]),
+      volume: Number(r[5])
+    })).reverse();
+    if (candles.length) {
+      const out2 = { candles, indicators: computeIndicators(candles), source: "Bybit Public Klines", isLive: true };
+      edgeMarketCache.set(cacheKey, { data: out2, expiresAt: Date.now() + 15e3 });
+      return out2;
+    }
+  }
+  let refPrice = 0;
+  try {
+    const tk = await getLiveTickers();
+    refPrice = tk.tickers.find((t) => t.symbol === safeSym)?.price || 0;
+  } catch {
+  }
+  const anchored = refPrice > 0;
+  if (!anchored) refPrice = FALLBACK_ANCHOR_PRICE[safeSym] || 1e3;
+  const synthetic = buildSyntheticCandles(refPrice, interval, limit);
+  const out = {
+    candles: synthetic,
+    indicators: computeIndicators(synthetic),
+    source: anchored ? "Synthetic (live price anchor)" : "Synthetic (reference)",
+    isLive: false
+  };
+  edgeMarketCache.set(cacheKey, { data: out, expiresAt: Date.now() + 8e3 });
+  return out;
 }
 var worker_default = {
   async fetch(request, env) {
